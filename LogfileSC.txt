@@ -1,3 +1,4 @@
+#1 fuzzy operations
 A = {'x1': 0.2, 'x2': 0.7, 'x3': 1.0} 
 B = {'x1': 0.5, 'x2': 0.4, 'x3': 0.9} 
 def fuzzy_union(A, B): 
@@ -723,3 +724,647 @@ for i in range(0, num_ip):
         Y.append(ele)
 print("Y = ",Y)
 
+#----------------------------------BAD
+#1 Setting Up Hadoop Cluster and Basic Operations
+PART 1: HADOOP CONFIGURATION 
+
+these setup already done just go to the cmd as adm and perform step 4 direct
+1.  environment variable:
+  JAVA_HOME = C:\\Java
+- Add the following path to the System Path:
+  %JAVA_HOME%\\bin
+- Verify Java installation using Command Prompt:
+  java -version
+  javac -version
+
+
+Step 2: Set Hadoop Environment Variables
+- Create the following System Variable:
+  HADOOP_HOME = C:\\Hadoop\\hadoop-3.3.6
+- Add the following paths to the System Path:
+  %HADOOP_HOME%\\bin
+  %HADOOP_HOME%\\sbin
+
+Step 3: Configure Hadoop XML Files
+- Open the following folder:
+  C:\\Hadoop\\hadoop-3.3.6\\etc\\hadoop
+- Configure these files:
+1.core-site.xml:
+<configuration>
+    <property>
+        <name>fs.defaultFS</name>
+        <value>hdfs://localhost:9000</value>
+    </property>
+</configuration>
+
+2.hdfs-site.xml
+<configuration>
+
+<property>
+    <name>dfs.replication</name>
+    <value>1</value>
+</property>
+<property>
+    <name>dfs.namenode.name.dir</name>
+    <value>/C:/Hadoop/hadoop-3.3.6/data/namenode</value>
+</property>
+
+<property>
+    <name>dfs.datanode.data.dir</name>
+    <value>/C:/Hadoop/hadoop-3.3.6/data/datanode</value>
+</property>
+
+</configuration>
+3.mapred-site.xml.
+<configuration>
+<property>
+    <name>mapreduce.framework.name</name>
+    <value>yarn</value>
+</property>
+</configuration>
+4.yarn-site.xml
+<configuration>
+<property>
+    <name>yarn.nodemanager.aux-services</name>
+    <value>mapreduce_shuffle</value>
+</property>
+<property>
+    <name>yarn.nodemanager.aux-services.mapreduce.shuffle.class</name>
+    <value>org.apache.hadoop.mapred.ShuffleHandler</value>
+</property>
+</configuration>
+5.hadoop-env.cmd
+set JAVA_HOME=C:\java
+
+Step 4: : hdfs namenode -format 
+5 - Start HDFS: start-dfs.cmd - Start YARN: start-yarn.cmd
+
+Step 6:  jps(optional )
+
+
+PART 2:
+JAVA WORD COUNT PROGRAM USING MAPREDUCE IN LOCAL MODE
+
+1. create Folder name HadoopPractical in C drive --> C:\HadoopPracticals\WordCount
+2. cd C:\HadoopPracticals\WordCount
+3. Create the Java Program Execute:  notepad WordCount.java
+
+import java.io.IOException;
+import java.util.StringTokenizer;
+
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IntWritable;
+import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Job;
+import org.apache.hadoop.mapreduce.Mapper;
+import org.apache.hadoop.mapreduce.Reducer;
+import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
+import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+
+public class WordCount {
+
+    public static class TokenizerMapper
+        extends Mapper<Object, Text, Text, IntWritable> {
+
+        private final static IntWritable one = new IntWritable(1);
+        private Text word = new Text();
+
+        public void map(Object key, Text value, Context context)
+            throws IOException, InterruptedException {
+
+            StringTokenizer itr = new StringTokenizer(value.toString());
+
+            while (itr.hasMoreTokens()) {
+                word.set(itr.nextToken());
+                context.write(word, one);
+            }
+        }
+    }
+
+    public static class IntSumReducer
+        extends Reducer<Text, IntWritable, Text, IntWritable> {
+
+        private IntWritable result = new IntWritable();
+
+        public void reduce(Text key, Iterable<IntWritable> values,
+                           Context context)
+            throws IOException, InterruptedException {
+
+            int sum = 0;
+
+            for (IntWritable val : values) {
+                sum += val.get();
+            }
+
+            result.set(sum);
+            context.write(key, result);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+
+        Configuration conf = new Configuration();
+        conf.set("mapreduce.framework.name", "local");
+        conf.set("fs.defaultFS", "file:///");
+        conf.set("mapred.job.tracker", "local");
+        Job job = Job.getInstance(conf, "word count");
+
+        job.setJarByClass(WordCount.class);
+        job.setMapperClass(TokenizerMapper.class);
+        job.setCombinerClass(IntSumReducer.class);
+        job.setReducerClass(IntSumReducer.class);
+
+        job.setOutputKeyClass(Text.class);
+        job.setOutputValueClass(IntWritable.class);
+
+        FileInputFormat.addInputPath(job, new Path(args[0]));
+        FileOutputFormat.setOutputPath(job, new Path(args[1]));
+
+        System.exit(job.waitForCompletion(true) ? 0 : 1);
+    }
+}
+
+Step 3:  notepad input.txt
+ hello hadoop hello world big data
+
+Step 4:  FOR /F “delims=” %I IN (‘Hadoop classpath’) DO set HADOOP_CP=%I
+Step 5:  javac -cp “%HADOOP_CP%”WordCount.java
+Step 6:  jar -cvf wc.jar *.class
+Step 7: hadoop jar wc.jar WordCount input.txt output
+Step 8:  type output\part-r-00000
+
+ If thelocal output folder named output already exists, remove it before
+rerunning the program: 
+rmdir /s /q output 
+4.  hadoop jar wc.jar WordCount input.txt output 
+5. Display the result: type
+output\part-r-00000
+
+
+#2# MAPREDUCE WORD COUNT 
+
+1.Create a folder in C Drive named `MapReduce`.
+ 2: CREATE 3 FILES INSIDE THE FOLDER
+
+1. mapper.py
+import sys
+for line in sys.stdin:
+    words = line.strip().split()
+    for word in words:
+        print(f"{word}\t1")
+
+2. reducer.py
+
+import sys
+current_word = None
+current_count = 0
+
+for line in sys.stdin:
+    line = line.strip()
+    try:
+        word, count = line.split('\t', 1)
+        count = int(count)
+    except ValueError:
+        continue
+
+    if current_word == word:
+        current_count += count
+    else:
+        if current_word:
+            print(f"{current_word}\t{current_count}")
+        current_word = word
+        current_count = count
+
+if current_word is not None:
+    print(f"{current_word}\t{current_count}")
+
+3. dataset.txt
+
+hello hadoop hello world
+big data hadoop
+hello big data
+
+3: cmd
+cd  C:\MapReduce
+type dataset.txt | python mapper.py | C:\Windows\System32\sort.exe | python reducer.py
+
+
+
+
+#3Interactive Data Analysis with PySpark
+!pip install pyspark
+from pyspark.sql import SparkSession
+spark = SparkSession.builder \
+    .appName("Colab_Interactive_Analysis") \
+    .master("local[*]") \
+    .getOrCreate()
+sc = spark.sparkContext
+print(f"Spark version: {spark.version}")
+
+data = [15, 30, 45, 60, 75]
+rdd = sc.parallelize(data)
+transformed_rdd = rdd.map(lambda x: x - 5)
+print("Transformed Data:", transformed_rdd.collect())
+max_val = rdd.reduce(lambda a, b: a if a > b else b) 
+print("Maximum Value:", max_val) 
+
+students =[("Pransh","Math","85"),
+          ("Prisha","Science","92"),
+          ("Pranshul","Math","78"),
+          ("Pranshi","Science","95")]
+df = spark.createDataFrame(students, ["Student_Name", "Subject", "Score"])
+df.show()
+df.createOrReplaceTempView("student_scores")
+
+sql_results = spark.sql("""SELECT Student_Name, Score FROM student_scores  WHERE Subject = 'Science' AND Score > 90         
+ORDER BY Score DESC""")
+
+sql_results.show()
+
+spark.stop()
+print("Spark session successfully closed.") 
+
+
+#4 :Spark DataFrames and ETL Operations
+
+#4 
+!pip install pyspark
+from pyspark.sql import SparkSession
+from pyspark.sql. types import DoubleType, IntegerType
+from pyspark.sql.functions import (col, when, lit, round, avg, sum, count, to_date, upper, trim
+)
+spark = SparkSession.builder \
+.appName("Spark_DataFrame_ETL") \
+.master("local[*]") \
+.getOrCreate()
+print("SparkSession successfully initialized.")
+
+raw_data ="""txn_id,customer_name,category,unit_price,quantity,order_date
+TXN1001, alice smith ,Electronics,250.50,2,2026-01-10
+TXN1002,Bob Jones,Home,45.00,1,2026-01-11
+TXN1003,Charlie Brown,ELECTRONICS,,3,2026-01-12
+TXN1004,David Clark,Books,15.20,5,2026-01-12
+TXN1005, alice smith ,Electronics,250.50,2,2026-01-10
+TXN1006,Eve Adams,home,120.00,,2026-01-13
+TXN1007,Frank White,Toys,-10.00,1,2026-01-14
+TXN1008,,Books,12.50,2,2026-01-15
+"""
+with open("raw_sales.csv", "w") as f:
+ f.write(raw_data)
+
+df_raw=spark.read.csv("raw_sales.csv",header=True,inferSchema=True)
+print("Extracted Raw Schema:")
+df_raw.printSchema()
+
+print("Raw Data Preview:")
+df_raw.show(truncate=False)
+
+df_dedup = df_raw.dropDuplicates(["txn_id"])
+df_cleaned_id = df_dedup.dropna(subset=["customer_name"])
+df_standardized = df_cleaned_id \
+ .withColumn("customer_name", trim(col("customer_name"))) \
+    .withColumn("category", upper(trim(col("category"))))
+
+df_valid_price = df_standardized.filter(col("unit_price") > 0)
+df_imputed = df_valid_price.fillna({"quantity": 1})
+df_cleaned = df_imputed.withColumn("order_date", to_date(col("order_date"), "yyyy-MM-dd"))
+
+print(f"Record count after cleaning: {df_cleaned.count()}")
+df_cleaned.show(truncate=False)
+
+df_enriched = df_cleaned.withColumn( "gross_amount", round(col("unit_price") * col("quantity"), 2))
+
+df_enriched = df_enriched.withColumn(  "discount_applied",   when(col("gross_amount") >= 100.0, round(col("gross_amount") * 0.10, 2))  .otherwise(lit(0.0)))
+
+
+df_enriched = df_enriched.withColumn(  "net_amount", round(col("gross_amount") - col("discount_applied"), 2))
+
+df_final_transformed = df_enriched.withColumn(  "order_tier",
+     when(col("net_amount") >= 300.0, "High Value")
+    .when(col("net_amount") >= 50.0, "Medium Value")
+    .otherwise("Low Value")
+)
+print("Transformed & Enriched Orders:")
+df_final_transformed.select(  "txn_id", "customer_name", "category", "gross_amount", "net_amount", "order_tier").show()
+
+category_summary = df_final_transformed.groupBy("category").agg(
+    count("txn_id").alias("total_transactions"),
+    sum("quantity").alias("units_sold"),
+    round(sum("net_amount"), 2).alias("total_net_revenue"),
+    round(avg("net_amount"), 2).alias("avg_order_value")
+).orderBy(col("total_net_revenue").desc())
+
+print("Category Aggregation Summary:")
+category_summary.show()
+
+
+df_final_transformed.write \
+    .mode("overwrite") \
+    .partitionBy("category") \
+    .parquet("output/enriched_sales_parquet")
+
+category_summary.coalesce(1).write \
+    .mode("overwrite") \
+    .option("header", "true") \
+    .csv("output/category_summary_csv")
+
+print("ETL Load phase complete. Output written to 'output/' directory.")
+
+df_persisted = spark.read.parquet("output/enriched_sales_parquet")
+print("Persisted Data Verification Schema:")
+df_persisted.printSchema()
+print("Persisted Records:")
+df_persisted.select("txn_id", "category", "net_amount", "order_tier").show()
+
+spark.stop()
+print("SparkSession stopped.")
+
+#5 :Spark Machine Learning with MLlib
+
+#5 
+!pip install pyspark
+from pyspark.sql import SparkSession
+spark = SparkSession.builder \
+.appName("Spark_MLlib_Tasks") \
+.master("local[*]") \
+.getOrCreate()
+print("SparkSession successfully initialized for MLlib.")
+
+from pyspark.ml.feature import VectorAssembler
+sample_data = [(1, 22, 40000), (3, 25, 60000), (5, 28, 80000)]
+df_sample = spark.createDataFrame(sample_data, ["Experience", "Age", "Salary"])
+
+assembler = VectorAssembler(inputCols=["Experience", "Age"], outputCol="features")
+df_assembled = assembler.transform(df_sample)
+print("Notice the new 'features' column:")
+df_assembled.show(truncate=False)
+
+from pyspark.ml.regression import LinearRegression
+reg_data = [
+    (1.0, 60.0, 45000.0), (2.0, 70.0, 50000.0),
+    (3.0, 75.0, 60000.0), (5.0, 80.0, 80000.0),
+    (8.0, 90.0, 110000.0), (10.0, 95.0, 135000.0)
+]
+df_reg = spark.createDataFrame(reg_data, ["Experience_Yrs", "Performance_Score", "Salary"])
+
+reg_assembler = VectorAssembler(   inputCols=["Experience_Yrs", "Performance_Score"],  outputCol="features")
+df_reg_features = reg_assembler.transform(df_reg)
+
+lr = LinearRegression(featuresCol="features", labelCol="Salary")
+lr_model = lr.fit(df_reg_features)
+
+print(f"Model Coefficients (Weights): {lr_model.coefficients}")
+print(f"Model Intercept: {lr_model.intercept}")
+print(f"Model R-Squared (Accuracy): {lr_model.summary.r2}")
+predictions = lr_model.transform(df_reg_features)
+predictions.select("Experience_Yrs", "Salary", "prediction").show()
+
+
+from pyspark.ml.classification import LogisticRegression
+class_data = [
+    (22, 20.0, 1), (25, 25.0, 1), (45, 80.0, 0),
+    (50, 100.0, 0), (23, 15.0, 1), (40, 85.0, 0)
+]
+df_class = spark.createDataFrame(class_data, ["Age", "Monthly_Spend", "Churn"])
+
+class_assembler = VectorAssembler(inputCols=["Age", "Monthly_Spend"], outputCol="features")
+df_class_features = class_assembler.transform(df_class)
+
+train_data, test_data = df_class_features.randomSplit([0.8, 0.2], seed=42)
+
+log_reg = LogisticRegression(featuresCol="features", labelCol="Churn")
+log_reg_model = log_reg.fit(train_data)
+
+test_predictions = log_reg_model.transform(test_data)
+print("Classification Predictions:")
+test_predictions.select("Age", "Monthly_Spend", "Churn", "prediction", "probability").show()
+
+from pyspark.ml.clustering import KMeans
+cluster_data = [
+    (15.0, 39.0), (15.0, 81.0), (16.0, 6.0), (16.0, 77.0),  
+    (80.0, 85.0), (85.0, 90.0), (90.0, 80.0), (88.0, 88.0),
+    (85.0, 10.0), (90.0, 15.0), (88.0, 12.0), (95.0, 10.0)  ]
+df_cluster = spark.createDataFrame(cluster_data, ["Annual_Income", "Spending_Score"])
+cluster_assembler = VectorAssembler(inputCols=["Annual_Income", "Spending_Score"], outputCol="features")
+df_cluster_features = cluster_assembler.transform(df_cluster)
+
+kmeans = KMeans(featuresCol="features", k=3, seed=1)
+kmeans_model = kmeans.fit(df_cluster_features)
+
+centers = kmeans_model.clusterCenters()
+print("Cluster Centers (Income, Spending Score):")
+for center in centers:
+    print(center)
+segmented_customers = kmeans_model.transform(df_cluster_features)
+print("\nCustomer Segmentation Results:")
+segmented_customers.select("Annual_Income", "Spending_Score", "prediction").show()
+
+#Stop Spark session
+spark.stop()
+print("Session Stop")
+
+
+#6 Distributed Data Processing with Apache Pig
+
+import os
+import subprocess
+
+# 1. Download Apache Pig 0.17.0
+!wget -q https://downloads.apache.org/pig/pig-0.17.0/pig-0.17.0.tar.gz
+
+# 2. Extract the downloaded file (silently)
+!tar -xzf pig-0.17.0.tar.gz
+
+# 3. Locate Java path dynamically
+try:
+    java_bin_path = subprocess.check_output("readlink -f $(which java)", shell=True).decode('utf-8').strip()
+    java_home = java_bin_path.split('/bin/java')[0]
+    os.environ['JAVA_HOME'] = java_home
+    print(f"Detected JAVA_HOME: {java_home}")
+except Exception as e:
+    print(f"Error finding Java path: {e}")
+    os.environ['JAVA_HOME'] = '/usr/lib/jvm/java-11-openjdk-amd64'
+
+os.environ['PIG_HOME'] = '/content/pig-0.17.0'
+os.environ['PATH'] = os.environ['PATH'] + ':/content/pig-0.17.0/bin'
+
+# 5. Verify the installation
+!pig -version
+
+
+
+raw_data = """1,Alice,New York,Electronics,500.50
+2,Bob,London,Clothing,45.00
+3,Charlie,New York,Electronics,1200.00
+4,David,Tokyo,Home,300.00
+5,Eve,London,Electronics,800.00
+6,Frank,Tokyo,Clothing,55.50
+7,Grace,New York,Home,150.00
+8,Heidi,London,Electronics,50.00"""
+with open("sales_data.csv", "w") as file:
+    file.write(raw_data)
+print("sales_data.csv created successfully.")
+
+pig_script = """
+-- 1. LOAD: Read the CSV file and define the schema
+raw_sales = LOAD 'sales_data.csv' USING PigStorage(',')
+            AS (tx_id:int, customer:chararray, city:chararray, category:chararray, amount:float);
+-- 2. FILTER: Keep only transactions strictly greater than $100
+high_value_sales = FILTER raw_sales BY amount > 100.0;
+
+-- 3. GROUP: Group the data by the 'category' column
+-- This creates a structure like: (Electronics, {(1,Alice...), (3,Charlie...), (5,Eve...)})
+grouped_by_category = GROUP high_value_sales BY category;
+
+-- 4. FOREACH GENERATE: Iterate through the groups to calculate the total sum
+-- 'group' is a reserved keyword in Pig that refers to the column you grouped by
+category_revenue = FOREACH grouped_by_category GENERATE group AS category, SUM(high_value_sales.amount) AS total_revenue;
+
+-- 5. STORE: Save the final aggregated results back to the file system
+STORE category_revenue INTO 'output_revenue' USING PigStorage(',');
+"""
+with open("analytics.pig", "w") as file:
+    file.write(pig_script)
+
+print("analytics.pig created successfully.")
+
+# Remove the output directory if it already exists from a previous run
+!rm -rf output_revenue
+# Execute Pig in local mode
+!pig -x local analytics.pig
+
+print("Files generated by Pig:")
+!ls output_revenue
+print("\n--- Final Aggregated Results ---")
+!cat output_revenue/part-r-00000
+
+
+#7Real-Time Stream Processing with Apache Flink :
+#runtime--change runtime type -runtimeversion---2026.01--save then run
+
+!apt-get update -qq
+!apt-get install -y openjdk-11-jdk-headless -qq > /dev/null
+
+import os
+os.environ["JAVA_HOME"] = "/usr/lib/jvm/java-11-openjdk-amd64"
+
+!pip install apache-flink
+
+import pyflink
+print(pyflink.__version__) 
+
+from pyflink.datastream import StreamExecutionEnvironment
+from pyflink.common.typeinfo import Types
+# 1. Get the streaming execution environment
+env = StreamExecutionEnvironment.get_execution_environment()
+# 2. Set parallelism to 1 so the print outputs appear in sequential order
+env.set_parallelism(1)
+print("Flink StreamExecutionEnvironment initialized successfully.")
+
+
+# Simulated streaming IoT data: (Sensor_ID, Temperature_Celsius, Timestamp)
+sensor_data = [
+    ("Sensor_A", 22.5, "10:00:01"), ("Sensor_B", 35.2, "10:00:02"),
+    ("Sensor_A", 23.0, "10:00:03"),
+    ("Sensor_C", 42.1, "10:00:04"),  # Anomaly!
+    ("Sensor_B", 34.8, "10:00:05"),
+    ("Sensor_A", 45.0, "10:00:06"),  # Anomaly!
+    ("Sensor_C", 21.0, "10:00:07")
+]
+# Convert the Python list into a Flink DataStream
+data_stream = env.from_collection(sensor_data)
+print("DataStream source created.")
+
+
+# 1. FILTER: Keep only the records where Temperature (index 1) is strictly > 40.0
+anomalies = data_stream.filter(lambda record: record[1] > 40.0)
+
+# 2. MAP: Transform the raw tuple into a human-readable alert string
+# We explicitly define the output type as a String
+alerts = anomalies.map(
+    lambda record: f"CRITICAL ALERT: {record[0]} hit {record[1]}°C at {record[2]}",
+    output_type=Types.STRING()
+)
+
+# 3. SINK: Output the results to standard out (the console)
+
+print("Transformations applied. The pipeline is ready to run.")# Execute the streaming job and give it a name
+
+# Execute the streaming job and give it a name
+print("IoT_Temperature_Anomaly_Detection")
+with alerts.execute_and_collect() as results:
+    for alert in results:
+        print(alert) 
+
+#8Hive 
+1.download hive 3.1.3 bin tar gz 
+2. open powershell as admin and extract tar in C drive
+
+1.cd C:\
+2. tar -xf C:\Path\To\Downloads\apache-hive-3.1.3-bin.tar.gz
+Rename-Item C:\apache-hive-3.1.3-bin C:\hive
+3.python --version
+ 4. python -c "import tarfile; tarfile.open(r'C:\Users\Downloads\apache-hive-3.1.3-bin.tar.gz', 'r:gz').extractall(path='C:\\', filter='data')"
+ 5. Rename-Item C:\apache-hive-3.1.3-bin C:\hive
+6. Test-Path C:\hive\bin
+7.set environment variable :
+system variable : HIVE_HOME  
+                           C:\hive
+
+8.set path : 	%HIVE_HOME%\bin
+9.go to file C:\hive\lib\  and  delete guava-19.0.jar 
+10. go to C:\hadoop\share\hadoop\common\lib\ 
+ copy guava-27.0-jre.jar  paste in C:\hive\lib\ 
+11. cmd as admin : 
+ start-dfs.cmd
+ start-yarn.cmd
+      hdfs dfsadmin -safemode leave
+hdfs dfs -mkdir /tmp
+hdfs dfs -chmod 777 /tmp
+hdfs dfs -mkdir -p /user/hive/warehouse
+hdfs dfs -chmod 777 /user/hive/warehouse
+
+12. cd C:\hive\bin
+13. set HADOOP_CLASSPATH=C:\hive\conf;C:\hive\lib\*
+14. hadoop jar C:\hive\lib\hive-beeline-3.1.3.jar org.apache.hive.beeline.HiveSchemaTool --help
+15. hadoop jar C:\hive\lib\hive-beeline-3.1.3.jar org.apache.hive.beeline.HiveSchemaTool -dbType derby -initSchema
+16. C:\Windows\System32\notepad.exe  C:\hive\conf\hive-site.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <property>
+        <name>javax.jdo.option.ConnectionURL</name>
+        <value>jdbc:derby:C:/hive/bin/metastore_db;create=true</value>
+    </property>
+   <property>
+        <name>javax.jdo.option.ConnectionDriverName</name>
+        <value>org.apache.derby.jdbc.EmbeddedDriver</value>
+    </property>
+ <property>
+        <name>hive.metastore.warehouse.dir</name>
+        <value>hdfs:///user/hive/warehouse</value>
+    </property>
+    <property>
+        <name>hive.exec.scratchdir</name>
+        <value>/tmp/hive</value>
+    </property>
+</configuration>
+
+17.cmd : set HADOOP_CLASSPATH=C:\hive\conf;C:\hive\lib\*
+18. hadoop jar C:\hive\lib\hive-cli-3.1.3.jar org.apache.hadoop.hive.cli.CliDriver
+19. another cmd  :
+ echo 1,Alice,Sales,5000 > %USERPROFILE%\Desktop\employees.csv
+echo 2,Bob,HR,4000 >> %USERPROFILE%\Desktop\employees.csv
+echo 3,Charlie,Sales,6000 >> %USERPROFILE%\Desktop\employees.csv
+type "%USERPROFILE%\Desktop\employees.csv"
+
+20.go back to first cmd  which open hive> 
+create a table 
+
+CREATE TABLE employees (id INT, name STRING, department STRING, salary INT) ROW FORMAT DELIMITED FIELDS TERMINATED BY ',';
+
+21.LOAD DATA LOCAL INPATH 'C:/Users/kalya/Desktop/employees.csv' INTO TABLE employees;
+
+22. select * from employees;
+23.SELECT department, AVG(salary) FROM employees GROUP BY department;
+24 to exit : type quit and stop-dfs.cmd after showing practical to external
